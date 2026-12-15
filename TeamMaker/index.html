@@ -1,0 +1,1380 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>팀 관리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* 3단: 전체 명단 | 오늘 참여 | 팀 설정 + 결과. 추가 작업은 상단 오른쪽 버튼 → 팝업 */
+/* 블랙 + 화이트 테마 (항상 밝은 색으로 고정): 색은 최소로, 글자와 테두리 대비를 가장 강하게 */
+:root {
+  --bg: #fafafa;
+  --panel: #ffffff;
+  --sunk: #f0f0f0;
+  --line: #a3a3a3;
+  --fg: #000000;
+  --muted: #404040;
+  --accent: #111111;
+  --accent-soft: #e5e5e5;
+  --hp-hi: #1d4ed8; --hp-mid: #404040; --hp-lo: #b91c1c;
+  --warn: #b91c1c; --warn-soft: #fde8e8;
+  --shade: rgba(0, 0, 0, .5);
+  --display: "Black Han Sans", "IBM Plex Sans KR", "Malgun Gothic", sans-serif;
+  --body: "IBM Plex Sans KR", "Malgun Gothic", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: light;
+}
+header { background: #111111; border-radius: 12px; padding: 8px 16px; }
+header h1 { color: #ffffff; }
+header button { background: #ffffff; border-color: transparent; color: #000000; }
+header button:hover:not(:disabled) { background: #e5e5e5; }
+header .msg { color: #ffffff; font-weight: 500; }* { box-sizing: border-box; }
+html, body { margin: 0; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; }
+.wrap { padding: 12px 16px 16px; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 10px; }
+h1 { font-family: var(--display); font-weight: 400; font-size: 24px; margin: 0; }
+h2 { font-size: 13px; font-weight: 700; letter-spacing: .06em; color: var(--muted); margin: 0; }
+h2 b { font-family: var(--mono); font-weight: 500; color: var(--accent); margin-left: 4px; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.45fr); gap: 14px; align-items: start; }
+.side #go { width: 100%; }
+.recrow { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.recrow button { width: 100%; }
+.recrow #recExtra { background: #ffffff; border: 1px solid #111111; color: #111111; }
+.recrow .msg { color: var(--fg); line-height: 1.5; }
+.daychip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: #ffffff; font-size: 13px; font-weight: 700; }
+.daychip span { font-weight: 400; color: var(--muted); }
+.daychip.extra { border-style: dashed; }
+.daywrap { display: inline-flex; align-items: center; }
+.daydel { border: 0; background: none; color: var(--muted); font-size: 16px; padding: 0 6px 0 3px; line-height: 1; }
+.daydel:hover { color: var(--warn); }
+.daychip:hover { border-color: #111111; }.meetgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px 8px; max-height: 44vh; overflow-y: auto; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.meetgrid label { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 2px; cursor: pointer; }
+.chipbtn { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.chipbtn:hover { text-decoration: underline; }
+input[type=date] { font: inherit; color: var(--fg); background: #ffffff; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.photolist { display: flex; flex-direction: column; gap: 4px; max-height: 38vh; overflow-y: auto; }
+.photorow { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.photorow b { min-width: 110px; }
+.photorow select { margin-left: auto; padding: 4px; }
+.poslist { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
+.posrow { display: grid; grid-template-columns: 92px minmax(0, 1fr) 128px 24px; gap: 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
+.posrow .posname { font-weight: 700; white-space: nowrap; }
+.posrow select { padding: 5px 4px; font-size: 13px; width: 100%; }
+.posrow .icon { font-size: 14px; }
+@media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .side { grid-column: 1 / -1; } }
+@media (max-width: 720px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.between { justify-content: space-between; }
+
+button, select, input[type=text], input[type=number] {
+  font: inherit; color: var(--fg); background: #ffffff; border: 1px solid var(--line); border-radius: 6px;
+}
+button { padding: 6px 11px; cursor: pointer; font-weight: 500; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); font-weight: 700; }
+button.big { padding: 10px 18px; font-size: 15px; }
+button.small { padding: 3px 8px; font-size: 12px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+select { padding: 4px 2px; }
+input[type=text], input[type=search] { padding: 7px 9px; }
+input[type=search] { font: inherit; color: var(--fg); background: #ffffff; border: 1px solid var(--line); border-radius: 6px; width: 100%; }
+input[type=number] { padding: 4px 2px; font-family: var(--mono); text-align: center; }
+input[type=checkbox] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+
+/* 명단 */
+/* 두 명단 칸은 같은 높이, 목록이 남은 공간을 채움 */
+.listpanel { height: calc(100vh - 92px); min-height: 420px; }
+.zone { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; border: 2px dashed transparent; border-radius: 8px; padding: 4px; margin: -4px; background: var(--sunk); transition: border-color .12s, background .12s; }
+.zone.over { border-color: var(--accent); background: var(--accent-soft); }
+.zone .hint { color: var(--muted); text-align: center; padding: 40px 12px; font-size: 13px; line-height: 1.7; }
+.p, .colhead { display: grid; grid-template-columns: 16px minmax(96px, 1fr) 46px 92px 62px 20px 20px; gap: 5px; align-items: center; }
+.p .ico { font-size: 13px; margin-right: 2px; font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; }
+.logtable { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; }
+.logtable table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.logtable th, .logtable td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--line); }
+.logtable th { position: sticky; top: 0; background: var(--sunk); color: var(--muted); font-weight: 500; font-size: 12px; }
+.logtable td.n { font-family: var(--mono); text-align: right; }
+.logtable th.n { text-align: right; }
+.logtable tr.zero td { color: var(--muted); }
+.p .nm { padding-left: 5px; }
+.sorter { border: 0; background: none; padding: 0 0 0 5px; font: inherit; color: var(--muted); text-align: left; cursor: pointer; white-space: nowrap; }
+.sorter:hover { color: var(--fg); }
+.sorter.on { color: var(--accent); font-weight: 700; }
+/* 그룹 트리 */
+.grp { border-radius: 8px; margin-bottom: 4px; }
+.grp-h { display: flex; align-items: center; gap: 7px; padding: 6px 7px 4px; font-size: 13px; color: var(--muted); cursor: pointer; user-select: none; border-radius: 6px; }
+.grp-h:hover { color: var(--fg); }
+.grp-h .chev { display: inline-block; width: 12px; font-size: 11px; transition: transform .12s; }
+.grp.collapsed .chev { transform: rotate(-90deg); }
+.grp.collapsed > .p, .grp.collapsed > .grp-empty { display: none; }
+.grp-h .gname { font-weight: 700; }
+.grp-h b { font-family: var(--mono); font-weight: 500; color: var(--accent); }
+.grp-h .gact { margin-left: auto; display: flex; gap: 2px; opacity: 0; }
+.grp-h:hover .gact, .grp-h:focus-within .gact { opacity: 1; }
+.grp-h .gact .icon:hover { color: var(--accent); }
+.grp-h .gact .icon.gdel:hover { color: var(--warn); }
+.grp.over { background: var(--accent-soft); outline: 2px dashed var(--accent); outline-offset: -2px; }
+.grp.over > .grp-h { color: var(--fg); }
+.grp-empty { font-size: 12px; color: var(--muted); padding: 6px 12px 10px 30px; }
+.p { padding: 2px 6px; border-radius: 6px; background: var(--panel); border: 1px solid var(--line); margin-bottom: 3px; cursor: grab; user-select: none; }
+.p:active { cursor: grabbing; }
+.p.sel { border-color: var(--accent); background: var(--accent-soft); }
+.p.dragging { opacity: .4; }
+.colhead { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; position: sticky; top: -4px; z-index: 1; background: var(--sunk); padding: 4px 7px; margin: -4px -4px 3px; padding-left: 11px; padding-right: 11px; }
+.zone.over .colhead { background: var(--accent-soft); }
+.zone { scrollbar-gutter: stable; }
+.p .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 0; font-size: 13.5px; }
+.p select, .p input[type=number] { width: 100%; min-width: 0; font-size: 13px; font-weight: 500; padding: 2px 2px; }
+::placeholder { color: #5f7466; }
+.p { box-shadow: 0 1px 0 rgba(11, 26, 16, .06); }
+.hp-hi { color: var(--hp-hi); } .hp-mid { color: var(--hp-mid); } .hp-lo { color: var(--hp-lo); }
+select.hpsel, select.tiersel { font-weight: 700; }
+
+/* 티어: 체력처럼 글자에만 색 (S 노랑, A 빨강) */
+select.tiersel { font-weight: 700; text-align: center; }
+select.t-S { color: #ca8a04; }
+select.t-A { color: #dc2626; }
+select.t-B { color: #16a34a; }
+select.t-C { color: #2563eb; }
+select.t-D { color: #7c3aed; }
+select.t-E { color: #6b7280; }
+select.t-F { color: #9ca3af; }
+select.tiersel option { color: #000000; }
+.icon { border: 0; background: none; color: var(--muted); padding: 0; font-size: 14px; line-height: 1; width: 20px; height: 22px; }
+.icon:hover { color: var(--warn); }
+.icon.edit { font-size: 14px; }
+.icon.edit:hover { color: var(--accent); }
+button.danger { background: var(--warn); border-color: var(--warn); color: var(--panel); font-weight: 700; }
+
+/* 오른쪽 */
+.side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ctrl { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.field { display: flex; flex-direction: column; gap: 5px; }
+.lbl { font-size: 12px; color: var(--muted); }
+#teamCount, #teamSize { width: 64px; padding: 8px 4px; font-size: 15px; }
+.cap { font-size: 12px; color: var(--muted); margin: 0; }
+.cap b { font-family: var(--mono); font-weight: 500; color: var(--fg); }
+.cap.bad b, .cap.bad { color: var(--warn); }
+.prio { font-size: 12px; color: var(--muted); margin: 0; line-height: 1.6; }
+.prio b { color: var(--fg); font-weight: 500; }
+.teams { display: flex; flex-direction: column; gap: 4px; font-size: 15px; line-height: 1.6; padding: 8px 10px; margin: -4px -6px; border-radius: 8px; border: 1px dashed transparent; }
+.teams.ready { cursor: copy; }
+.teams.ready:hover { background: var(--accent-soft); border-color: var(--accent); }
+.teams.copied { background: var(--accent-soft); border-color: var(--accent); }
+.teams b { color: var(--accent); }
+.empty { color: var(--muted); font-size: 13px; }
+.msg { font-size: 12px; color: var(--accent); min-height: 1em; }
+
+/* 팝업 */
+dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--panel); color: var(--fg); width: min(440px, calc(100vw - 32px)); }
+dialog::backdrop { background: var(--shade); }
+dialog form { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+dialog h3 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 22px; }
+dialog .grid3 { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 10px; }
+dialog .grid3 select, dialog .grid3 input { width: 100%; padding: 6px 4px; }
+dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
+dialog form { position: relative; }
+dialog h3 { padding-right: 36px; }
+.dlg-x { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 22px; line-height: 1; }
+.dlg-x:hover { color: var(--fg); background: var(--sunk); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 4px 4px 11px; border-radius: 999px; background: var(--accent-soft); font-size: 13px; }
+.chip button { border: 0; background: none; padding: 0 5px; color: var(--muted); }
+.chip button:hover { color: var(--warn); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>팀 관리</h1>
+    <div class="row">
+      <span class="msg" id="topMsg" role="status"></span>
+      <button id="openPerson">+ 사람 추가</button>
+      <button id="openTool">+ 툴 관리</button>
+      <button id="openPos">직위 관리</button>
+      <button id="openLog">참여 기록</button>
+      <button id="openFile">명단 파일</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <section class="panel listpanel" aria-label="전체 명단">
+      <div class="row between"><h2>전체 명단<b id="poolCnt"></b></h2><div class="row"><button class="small" id="addGroup" title="그룹 추가">+ 그룹</button><button class="small primary" id="poolMove" disabled>선택 참여 →</button></div></div>
+      <input type="search" id="poolSearch" placeholder="이름 검색 (초성도 됩니다. 예: ㄱㅌ)" autocomplete="off">
+      <div class="zone" id="pool" data-zone="pool"></div>
+    </section>
+
+    <section class="panel listpanel" aria-label="오늘 참여">
+      <div class="row between"><h2>오늘 참여<b id="todayCnt"></b></h2><div class="row">
+        <button class="small" id="clipBtn" title="방금 캡처한 화면(Win+Shift+S 등)을 그대로 읽어서 오늘 참여에 넣습니다. Ctrl+V 와 같습니다">📋 캡처 붙여넣기</button>
+        <button class="small" id="photoBtn" title="사진 파일을 골라서 이름을 읽어 오늘 참여에 넣습니다 (파일을 여기로 끌어다 놓아도 됩니다)">📷 사진 파일</button>
+        <input type="file" id="photoFile" accept="image/*" hidden>
+        <button class="small" id="todayMove" disabled>← 선택 빼기</button></div></div>
+      <div class="zone" id="today" data-zone="today"></div>
+    </section>
+
+    <div class="side">
+      <section class="panel" aria-label="팀 설정">
+        <div class="ctrl">
+          <div class="field">
+            <label class="lbl" for="teamCount">팀 수</label>
+            <input type="number" id="teamCount" min="1" max="30" value="4">
+          </div>
+          <div class="field">
+            <label class="lbl" for="teamSize">팀당 인원</label>
+            <input type="number" id="teamSize" min="1" max="50" value="6">
+          </div>
+          <button class="primary big" id="go">팀 나누기</button>
+        </div>
+        <p class="cap" id="cap"></p>
+        <p class="prio">맞추는 순서: <b>① 티어 높은 순으로 지그재그 배정</b> (1팀이 S를 가져가면 다음 A 두 명은 2팀) → <b>② 같은 티어끼리 바꿔서 툴이 안 겹치고 체력이 고르게</b></p>
+        <span class="msg" id="msg" role="status"></span>
+      </section>
+
+      <section class="panel" aria-label="결과">
+        <div class="row between"><h2>결과</h2><span class="lbl" id="copyHint"></span></div>
+        <div class="teams" id="teams"></div>
+        <div class="recrow" id="recRow" hidden>
+          <span class="lbl">이 결과로 모인 사람을 참여 기록에 남기려면 누르세요</span>
+          <button class="primary" id="recBase" title="이번 주 정기 모임으로 기록합니다. 이번 주에 이미 기록이 있으면 새로 덮어씁니다">기록에 반영</button>
+          <button id="recExtra" title="이번 주 정기 모임과 별도로, 한 번 더 모인 추가 모임으로 기록합니다">추가 모임으로 반영</button>
+          <span class="msg" id="recMsg" role="status"></span>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<!-- 사람 추가 팝업 -->
+<dialog id="personDlg">
+  <form id="personForm" method="dialog">
+    <button type="button" class="dlg-x" data-close aria-label="닫기" title="닫기">×</button>
+    <h3>사람 추가</h3>
+    <div class="field">
+      <label class="lbl" for="newNames">이름 (여러 명은 띄어쓰기나 쉼표로 구분)</label>
+      <input type="text" id="newNames" autocomplete="off">
+    </div>
+    <div class="grid3">
+      <div class="field"><label class="lbl" for="newTier">티어</label>
+        <select id="newTier" class="tiersel t-C"><option>S</option><option>A</option><option>B</option><option selected>C</option><option>D</option><option>E</option><option>F</option></select></div>
+      <div class="field"><label class="lbl" for="newTool">툴</label><select id="newTool"></select></div>
+      <div class="field"><label class="lbl" for="newHp">체력</label>
+        <select id="newHp" class="hpsel"><option value="상">▲ 상</option><option value="중" selected>━ 중</option><option value="하">▼ 하</option></select></div>
+    </div>
+    <div class="field"><label class="lbl" for="newGroup">그룹</label><select id="newGroup" style="padding:6px 4px"></select></div>
+    <label class="row lbl" style="gap:6px"><input type="checkbox" id="newToday"> 바로 오늘 참여에 넣기</label>
+    <div class="msg" id="personMsg" style="color:var(--warn)"></div>
+    <div class="actions">
+      <button type="submit" class="primary" value="ok">추가</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 명단 파일 팝업 -->
+<dialog id="fileDlg">
+  <form id="fileForm" method="dialog">
+    <button type="button" class="dlg-x" data-close aria-label="닫기" title="닫기">×</button>
+    <h3>명단 파일</h3>
+    <p class="prio" style="font-size:13px">엑셀에서 <b>이름 · 티어 · 툴 · 체력 · 그룹 · 직위</b> 칸을 채운 파일(.csv)을 불러오면 한 번에 적용됩니다.<br>
+      티어는 S~F, 체력은 상·중·하로 적고, 툴이 없으면 비워두세요. 그룹 칸에는 그룹 이름을 적고, 없는 그룹이면 새로 만들어집니다.<br>
+      처음이라면 <b>현재 명단 저장</b>으로 파일을 받아서 고치면 편합니다.</p>
+    <div class="row">
+      <button type="button" id="exportBtn">현재 명단 저장</button>
+      <button type="button" class="primary" id="importBtn" autofocus>파일 불러오기</button>
+      <input type="file" id="importFile" accept=".csv,.txt" hidden>
+    </div>
+    <label class="row lbl" style="gap:6px"><input type="checkbox" id="importReplace"> 파일에 없는 사람은 명단에서 지우기</label>
+    <div class="msg" id="fileMsg"></div>
+  </form>
+</dialog>
+
+<!-- 그룹 이름 팝업 -->
+<dialog id="groupDlg">
+  <form id="groupForm" method="dialog">
+    <button type="button" class="dlg-x" data-close aria-label="닫기" title="닫기">×</button>
+    <h3 id="groupTitle">그룹 추가</h3>
+    <div class="field">
+      <label class="lbl" for="groupName">그룹 이름</label>
+      <div class="row">
+        <input type="text" id="groupName" autocomplete="off" style="flex:1;min-width:0">
+        <button type="submit" class="primary" id="groupOk">추가</button>
+      </div>
+    </div>
+    <div class="msg" id="groupMsg" style="color:var(--warn)"></div>
+  </form>
+</dialog>
+
+<!-- 멤버 수정 팝업 (이름 · 직위) -->
+<dialog id="nameDlg">
+  <form id="nameForm" method="dialog">
+    <button type="button" class="dlg-x" data-close aria-label="닫기" title="닫기">×</button>
+    <h3>멤버 수정</h3>
+    <div class="row" style="align-items:flex-end">
+      <div class="field" style="flex:1;min-width:0">
+        <label class="lbl" for="newName">이름</label>
+        <input type="text" id="newName" autocomplete="off">
+      </div>
+      <div class="field">
+        <label class="lbl" for="newPos">직위</label>
+        <select id="newPos" style="padding:7px 4px"></select>
+      </div>
+      <button type="submit" class="primary">변경</button>
+    </div>
+    <div class="field">
+      <label class="lbl" for="newAlias">별칭 · 카톡 이름 (사진에서 이 이름이 보이면 이 사람으로 인식, 여러 개는 쉼표로 구분)</label>
+      <input type="text" id="newAlias" autocomplete="off">
+    </div>
+    <div class="msg" id="nameMsg" style="color:var(--warn)"></div>
+  </form>
+</dialog>
+
+<!-- 직위 관리 팝업 -->
+<dialog id="posDlg" style="width:min(560px, calc(100vw - 32px))">
+  <form id="posForm" method="dialog">
+    <button type="button" class="dlg-x" data-close aria-label="닫기" title="닫기">×</button>
+    <h3>직위 관리</h3>
+    <div class="field">
+      <span class="lbl">직위마다 오른쪽에서 멤버를 골라 지정하세요. 멤버 옆 ×는 직위 해제, 맨 오른쪽 🗑는 직위 삭제입니다.</span>
+      <div class="poslist" id="posChips"></div>
+    </div>
+    <div class="field">
+      <label class="lbl" for="posName">새 직위 (아이콘 고르고 이름 입력)</label>
+      <div class="row">
+        <select id="posIcon" aria-label="아이콘" style="padding:6px 4px;font-size:16px"></select>
+        <input type="text" id="posName" autocomplete="off" style="flex:1;min-width:0">
+        <button type="submit" class="primary">추가</button>
+      </div>
+    </div>
+    <p class="lbl" style="margin:0">명단의 ✎에서도 한 사람씩 직위를 바꿀 수 있습니다. 한 사람은 직위 하나만 가집니다.</p>
+  </form>
+</dialog>
+
+<!-- 모임 기록 고치기 팝업 -->
+<dialog id="meetDlg" style="width:min(640px, calc(100vw - 32px))">
+  <form id="meetForm" method="dialog">
+    <button type="button" class="dlg-x" data-close aria-label="닫기" title="닫기">×</button>
+    <h3 id="meetTitle">모임 기록 고치기</h3>
+    <div class="row" style="align-items:flex-end">
+      <div class="field"><label class="lbl" for="meetDate">날짜</label><input type="date" id="meetDate"></div>
+      <div class="field"><label class="lbl" for="meetKind">종류</label>
+        <select id="meetKind" style="padding:7px 4px"><option value="0">정기 모임</option><option value="1">추가 모임</option></select></div>
+      <button type="button" class="small" id="meetAll">모두 선택</button>
+      <button type="button" class="small" id="meetNone">모두 해제</button>
+      <span class="lbl" id="meetCount"></span>
+    </div>
+    <div class="meetgrid" id="meetPeople"></div>
+    <div class="msg" id="meetMsg" style="color:var(--warn)"></div>
+    <div class="actions">
+      <button type="button" id="meetDel" style="margin-right:auto">이 기록 삭제</button>
+      <button type="submit" class="primary">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 참여 기록 팝업 --><dialog id="logDlg" style="width:min(560px, calc(100vw - 32px))">
+  <form id="logForm" method="dialog">
+    <button type="button" class="dlg-x" data-close aria-label="닫기" title="닫기">×</button>
+    <h3>참여 기록</h3>
+    <div class="row" style="justify-content:center;gap:14px">
+      <button type="button" class="small" id="logPrev" aria-label="이전 달">◀</button>
+      <b id="logMonth" style="font-size:16px;min-width:120px;text-align:center"></b>
+      <button type="button" class="small" id="logNext" aria-label="다음 달">▶</button>
+    </div>
+    <div class="field">
+      <div class="row between">
+        <span class="lbl">이 달 모임 · 날짜를 누르면 참여자를 고치거나 지울 수 있습니다</span>
+        <button type="button" class="small" id="logAdd">+ 기록 직접 추가</button>
+      </div>
+      <div class="chips" id="logDays"></div>
+    </div>
+    <div class="logtable" id="logTable"></div>
+    <p class="lbl" id="logLegend" style="margin:0"></p>
+  </form>
+</dialog>
+
+<!-- 사진에서 찾은 사람 확인 팝업 -->
+<dialog id="photoDlg" style="width:min(560px, calc(100vw - 32px))">
+  <form id="photoForm" method="dialog">
+    <button type="button" class="dlg-x" data-close aria-label="닫기" title="닫기">×</button>
+    <h3>사진에서 찾은 사람</h3>
+    <p class="lbl" id="photoInfo" style="margin:0"></p>
+    <div class="photolist" id="photoFound"></div>
+    <div class="field" id="photoUnknownBox">
+      <span class="lbl">명단에서 못 찾은 이름 · 누구인지 고르면 오늘 참여에 넣고, 다음부터 자동으로 알아보도록 별칭으로 기억합니다</span>
+      <div class="photolist" id="photoUnknown"></div>
+    </div>
+    <div class="actions"><button type="submit" class="primary" id="photoOk">오늘 참여에 추가</button></div>
+  </form>
+</dialog>
+
+<!-- 삭제 확인 팝업 -->
+<dialog id="delDlg">
+  <form id="delForm" method="dialog">
+    <button type="button" class="dlg-x" data-close aria-label="닫기" title="닫기">×</button>
+    <h3 id="delTitle">사람 삭제</h3>
+    <p id="delText" style="margin:0"></p>
+    <div class="actions">
+      <button type="submit" class="danger" autofocus>삭제</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 툴 관리 팝업 -->
+<dialog id="toolDlg">
+  <form id="toolForm" method="dialog">
+    <button type="button" class="dlg-x" data-close aria-label="닫기" title="닫기">×</button>
+    <h3>툴 관리</h3>
+    <div class="field">
+      <span class="lbl">지금 있는 툴 (× 누르면 삭제, 그 툴을 쓰던 사람은 '없음'이 됩니다)</span>
+      <div class="chips" id="toolChips"></div>
+    </div>
+    <div class="field">
+      <label class="lbl" for="toolName">새 툴 이름 (여러 개는 띄어쓰기나 쉼표로 구분)</label>
+      <div class="row">
+        <input type="text" id="toolName" autocomplete="off" style="flex:1;min-width:0">
+        <button type="submit" class="primary" value="add">추가</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const NO_TOOL = "없음";
+const TIERS = ["S", "A", "B", "C", "D", "E", "F"];
+const TIER_W = { S: 7, A: 6, B: 5, C: 4, D: 3, E: 2, F: 1 };
+const HP = ["상", "중", "하"];
+const HP_CLASS = { 상: "hp-hi", 중: "hp-mid", 하: "hp-lo" };
+const HP_ICON = { 상: "▲", 중: "━", 하: "▼" };
+const DEFAULT_NAMES = []; // 기본 명단은 비워 둠 (명단은 사람 추가나 명단 파일로 넣기)
+const KEY = "team-maker-v2";
+let delId = null;
+let result = null;
+const selected = new Set();
+
+// 처음 실행할 때 쓰는 기본 명단 (비워 둠)
+const SEED = null;
+let state = load() || JSON.parse(JSON.stringify(SEED)) || {
+  players: DEFAULT_NAMES.map((n, i) => ({ id: i + 1, name: n, tier: "C", tool: NO_TOOL, hp: "중", today: false })),
+  nextId: DEFAULT_NAMES.length + 1,
+  tools: [],
+  teamCount: 4,
+};
+// 기본 28명 중 빠진 사람 한 번만 채우기
+if (state.filled28 !== 2) {
+  const have = new Set(state.players.map(p => p.name));
+  for (const n of DEFAULT_NAMES) if (!have.has(n)) state.players.push({ id: state.nextId++, name: n, tier: "C", tool: NO_TOOL, hp: "중", today: false });
+  state.filled28 = 2;
+  save();
+}
+// 이전 버전(점수) 데이터 → 티어
+// 그룹 (예전 자주 참여 표시는 그룹으로 옮김)
+if (!Array.isArray(state.groups) || !state.groups.length) state.groups = ["자주 참여", "가끔 참여"];
+state.collapsed = state.collapsed || {};
+state.players.forEach(p => {
+  if (!state.groups.includes(p.group)) p.group = p.freq ? state.groups[0] : state.groups[state.groups.length - 1];
+  delete p.freq;
+});
+// 직위 · 참여 기록
+if (!Array.isArray(state.positions)) state.positions = [
+  { name: "회장", icon: "👑" }, { name: "부회장", icon: "🎖️" }, { name: "조끼맨", icon: "🦺" },
+];
+const OLD_TIER = { 1: "S", 2: "A", 3: "B", 4: "C", 5: "D" };
+state.players.forEach(p => { p.tier = OLD_TIER[p.tier] || p.tier; if (!TIERS.includes(p.tier)) p.tier = "C"; delete p.score; });
+
+function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const byId = id => state.players.find(p => p.id === id);
+const fmt = n => Math.round(n * 100) / 100;
+const splitWords = s => s.split(/[\s,，]+/).map(x => x.trim()).filter(Boolean);
+/* ---------- 참여 기록 · 참여도 · 직위 ---------- */
+const pad2 = n => String(n).padStart(2, "0");
+const dateKey = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+// 최근 3개월 참여 횟수에 따른 아이콘 (주 1회 모임 → 3개월이면 약 13번)
+const PART_LEVELS = [
+  { min: 10, icon: "🔥", label: "거의 매주 (10회 이상)" },
+  { min: 6, icon: "⚽", label: "2주에 1번 이상 (6~9회)" },
+  { min: 1, icon: "🌱", label: "가끔 (1~5회)" },
+];
+// 참여 횟수: 기간 안의 모임 기록(정기·추가 모두)에 들어 있는 횟수
+function countSince(id, fromKey = "0000", toKey = "9999") {
+  let n = 0;
+  for (const m of state.meetings || []) if (m.date >= fromKey && m.date <= toKey && m.ids.includes(id)) n++;
+  return n;
+}
+function recent3m(id) {
+  const from = new Date(); from.setMonth(from.getMonth() - 3); from.setDate(from.getDate() + 1);
+  return countSince(id, dateKey(from));
+}const partLevel = id => { const n = recent3m(id); return PART_LEVELS.find(l => n >= l.min) || null; };
+const posOf = p => state.positions.find(x => x.name === p.pos) || null;
+function badges(p) {
+  const pos = posOf(p), lv = partLevel(p.id);
+  return (pos ? `<span class="ico">${esc(pos.icon)}</span>` : "") + (lv ? `<span class="ico">${lv.icon}</span>` : "");
+}
+function memberTitle(p) {
+  const pos = posOf(p);
+  return [p.name, pos && pos.name, `최근 3개월 ${recent3m(p.id)}회 참여`].filter(Boolean).join(" · ");
+}
+
+function flash(text) { $("topMsg").textContent = text; clearTimeout(flash.t); flash.t = setTimeout(() => $("topMsg").textContent = "", 4000); }
+
+/* ---------- 명단 ---------- */
+function rowHtml(p) {
+  const opts = [NO_TOOL, ...state.tools];
+  const sel = selected.has(p.id);
+  return `<div class="p ${sel ? "sel" : ""}" data-id="${p.id}" draggable="true">
+    <input type="checkbox" id="ck${p.id}" data-pick="${p.id}" ${sel ? "checked" : ""} aria-label="${esc(p.name)} 선택">
+    <span class="nm" title="${esc(memberTitle(p))}">${badges(p)}${esc(p.name)}</span>
+    <select id="tr${p.id}" data-k="tier" class="tiersel t-${p.tier}" aria-label="${esc(p.name)} 티어">${TIERS.map(t => `<option value="${t}" ${t === p.tier ? "selected" : ""}>${t}</option>`).join("")}</select>
+    <select id="tl${p.id}" data-k="tool" aria-label="${esc(p.name)} 툴">${opts.map(t => `<option ${t === p.tool ? "selected" : ""}>${esc(t)}</option>`).join("")}</select>
+    <select id="hp${p.id}" data-k="hp" class="hpsel ${HP_CLASS[p.hp]}" aria-label="${esc(p.name)} 체력">${HP.map(h => `<option value="${h}" ${h === p.hp ? "selected" : ""}>${HP_ICON[h]} ${h}</option>`).join("")}</select>
+    <button class="icon edit" data-edit="${p.id}" aria-label="${esc(p.name)} 이름 수정" title="이름 수정">✎</button>
+    <button class="icon" data-ask="${p.id}" aria-label="${esc(p.name)} 삭제" title="삭제">×</button>
+  </div>`;
+}
+
+// 이름 검색 (초성 검색 포함)
+const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+const chosung = s => [...s].map(ch => { const c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO[Math.floor(c / 588)] : ch; }).join("");
+const query = () => $("poolSearch").value.trim();
+function visible(inToday) {
+  const q = inToday ? "" : query();
+  return state.players.filter(p => p.today === inToday && (!q || p.name.includes(q) || chosung(p.name).includes(q)));
+}
+
+// 제목 눌러서 정렬 (한 번 더 누르면 반대로)
+const SORT_LABEL = { name: "이름", tier: "티어", tool: "툴", hp: "체력" };
+const sortState = { pool: { key: null, dir: 1 }, today: { key: null, dir: 1 } };
+const sorterHtml = (zone, key) => {
+  const s = sortState[zone], on = s.key === key;
+  return `<button class="sorter ${on ? "on" : ""}" data-sort="${key}" data-zone="${zone}" title="${SORT_LABEL[key]} 순으로 정렬">${SORT_LABEL[key]}${on ? (s.dir > 0 ? " ▲" : " ▼") : ""}</button>`;
+};
+function sortList(list, zone) {
+  const { key, dir } = sortState[zone];
+  if (!key) return list;
+  const val = {
+    name: p => p.name,
+    tier: p => TIERS.indexOf(p.tier),
+    tool: p => p.tool === NO_TOOL ? "\uFFFF" : p.tool,
+    hp: p => HP.indexOf(p.hp),
+  }[key];
+  return [...list].sort((a, b) => {
+    const x = val(a), y = val(b);
+    const c = typeof x === "number" ? x - y : x.localeCompare(y, "ko");
+    return c * dir || a.name.localeCompare(b.name, "ko");
+  });
+}
+const colHtml = zone => `<div class="colhead p-head"><input type="checkbox" id="${zone}All" data-all="${zone}" aria-label="전체 선택" title="전체 선택">${["name", "tier", "tool", "hp"].map(k => sorterHtml(zone, k)).join("")}<span></span><span></span></div>`;
+
+function renderLists() {
+  const pool = sortList(visible(false), "pool");
+  const today = sortList(visible(true), "today");
+  for (const id of [...selected]) if (!byId(id)) selected.delete(id);
+  const tree = state.groups.map(g => {
+    const list = pool.filter(p => p.group === g);
+    if (query() && !list.length) return "";
+    const closed = state.collapsed[g] && !query();
+    const gn = esc(g);
+    return `<div class="grp ${closed ? "collapsed" : ""}" data-grp="${gn}">
+      <div class="grp-h" data-toggle="${gn}" title="눌러서 접기/펼치기 · 사람을 끌어다 놓으면 이 그룹으로 옮겨집니다">
+        <input type="checkbox" data-group="${gn}" aria-label="${gn} 모두 선택" title="${gn} 모두 선택">
+        <span class="chev">▼</span><span class="gname">${gn}</span><b>${list.length}</b>
+        <span class="gact"><button type="button" class="icon" data-grename="${gn}" title="이름 바꾸기" aria-label="${gn} 이름 바꾸기">✎</button><button type="button" class="icon gdel" data-gdel="${gn}" title="그룹 삭제" aria-label="${gn} 삭제">×</button></span>
+      </div>
+      ${list.map(rowHtml).join("") || `<div class="grp-empty">사람을 끌어다 여기에 놓으세요</div>`}
+    </div>`;
+  }).join("");
+  $("pool").innerHTML = colHtml("pool") + (tree ||
+    `<div class="hint">'${esc(query())}'에 맞는 이름이 없습니다.</div>`);
+  $("today").innerHTML = colHtml("today") + (today.map(rowHtml).join("") ||
+    `<div class="hint">왼쪽 명단에서 체크하고 <b>선택 참여 →</b>를 누르거나<br>끌어다 여기에 놓으세요.</div>`);
+  const poolTotal = state.players.filter(p => !p.today).length;
+  $("poolCnt").textContent = query() ? `${pool.length} / ${poolTotal}` : poolTotal;
+  $("todayCnt").textContent = `${today.length}명`;
+  $("go").textContent = `팀 나누기 (${today.length}명)`;
+  if ($("cap")) updateCap();
+  updateBars();
+}
+
+function updateBars() {
+  for (const [zone, inToday] of [["pool", false], ["today", true]]) {
+    const list = visible(inToday);
+    const n = list.filter(p => selected.has(p.id)).length;
+    const all = $(zone + "All");
+    all.checked = list.length > 0 && n === list.length;
+    all.indeterminate = n > 0 && n < list.length;
+    const btn = $(zone + "Move");
+    btn.disabled = n === 0;
+    btn.textContent = inToday ? `← 선택 빼기${n ? ` (${n})` : ""}` : `선택 참여${n ? ` (${n})` : ""} →`;
+  }
+  document.querySelectorAll("[data-group]").forEach(g => {
+    const list = visible(false).filter(p => p.group === g.dataset.group);
+    const n = list.filter(p => selected.has(p.id)).length;
+    g.checked = list.length > 0 && n === list.length;
+    g.indeterminate = n > 0 && n < list.length;
+  });
+}
+
+function move(ids, today) {
+  let n = 0;
+  for (const id of ids) { const p = byId(id); if (p && p.today !== today) { p.today = today; n++; } selected.delete(id); }
+  if (n) { save(); }
+  renderLists();
+}
+
+// 값 바꾸기
+document.addEventListener("change", e => {
+  const t = e.target;
+  if (t.dataset.group) {
+    for (const p of visible(false)) if (p.group === t.dataset.group) t.checked ? selected.add(p.id) : selected.delete(p.id);
+    renderLists();
+    return;
+  }
+  if (t.dataset.all) {
+    for (const p of visible(t.dataset.all === "today")) t.checked ? selected.add(p.id) : selected.delete(p.id);
+    renderLists();
+    return;
+  }
+  if (t.dataset.pick) {
+    const id = +t.dataset.pick;
+    t.checked ? selected.add(id) : selected.delete(id);
+    t.closest(".p").classList.toggle("sel", t.checked);
+    updateBars();
+    return;
+  }
+  const row = t.closest(".zone .p");
+  if (!row || !t.dataset.k) return;
+  const p = byId(+row.dataset.id), k = t.dataset.k;
+  p[k] = t.value;
+  if (k === "hp") t.className = `hpsel ${HP_CLASS[p.hp]}`;
+  if (k === "tier") t.className = `tiersel t-${p.tier}`;
+  save();
+});
+$("poolMove").onclick = () => move(visible(false).filter(p => selected.has(p.id)).map(p => p.id), true);
+$("poolSearch").addEventListener("input", renderLists);
+$("poolSearch").addEventListener("keydown", e => { if (e.key === "Escape") { e.target.value = ""; renderLists(); } });
+$("todayMove").onclick = () => move(state.players.filter(p => p.today && selected.has(p.id)).map(p => p.id), false);
+
+// 삭제 버튼
+document.addEventListener("click", e => {
+  const t = e.target;
+  if (t.dataset.sort) {
+    const s = sortState[t.dataset.zone];
+    if (s.key === t.dataset.sort) s.dir = -s.dir; else { s.key = t.dataset.sort; s.dir = 1; }
+    renderLists();
+    return;
+  }
+  if (t.dataset.grename) { openGroupDlg(t.dataset.grename); return; }
+  if (t.dataset.edit) { openRename(+t.dataset.edit); return; }
+  if (t.dataset.gdel) {
+    if (state.groups.length < 2) { flash("그룹은 하나 이상 있어야 합니다."); return; }
+    const g = t.dataset.gdel, to = state.groups.find(x => x !== g);
+    const n = state.players.filter(p => p.group === g).length;
+    delTarget = { group: g, to };
+    $("delTitle").textContent = "그룹 삭제";
+    $("delText").textContent = n ? `'${g}' 그룹을 삭제할까요? 이 그룹의 ${n}명은 '${to}'로 옮겨집니다.` : `'${g}' 그룹을 삭제할까요?`;
+    $("delDlg").showModal();
+    return;
+  }
+  const head = t.closest("[data-toggle]");
+  if (head && !t.closest("input, button")) {
+    const g = head.dataset.toggle;
+    state.collapsed[g] = !state.collapsed[g]; save(); renderLists();
+    return;
+  }
+  // 행 아무 곳이나 누르면 체크 (칸·버튼 누를 때는 제외)
+  const prow = t.closest(".zone .p[data-id]");
+  if (prow && !t.closest("input, select, button")) {
+    const id = +prow.dataset.id;
+    selected.has(id) ? selected.delete(id) : selected.add(id);
+    prow.classList.toggle("sel", selected.has(id));
+    prow.querySelector("[data-pick]").checked = selected.has(id);
+    updateBars();
+    return;
+  }
+  if (!t.dataset.ask) return;
+  delTarget = { id: +t.dataset.ask };
+  $("delTitle").textContent = "사람 삭제";
+  $("delText").textContent = `${byId(delTarget.id).name}을(를) 명단에서 삭제할까요?`;
+  $("delDlg").showModal();
+});
+let delTarget = null;
+$("delForm").addEventListener("submit", e => {
+  e.preventDefault();
+  if (delTarget?.meeting) {
+    state.meetings = state.meetings.filter(m => m.id !== delTarget.meeting);
+    save(); renderLists(); renderLog();
+    if ($("meetDlg").open) $("meetDlg").close();
+    flash("참여 기록을 삭제했습니다");
+  } else if (delTarget?.group) {
+    const { group: g, to } = delTarget;
+    state.players.forEach(p => { if (p.group === g) p.group = to; });
+    state.groups = state.groups.filter(x => x !== g);
+    delete state.collapsed[g];
+    save(); renderLists(); flash(`'${g}' 그룹 삭제됨`);
+  } else {
+    const p = byId(delTarget?.id);
+    if (p) { state.players = state.players.filter(x => x !== p); selected.delete(p.id); save(); renderLists(); flash(`${p.name} 삭제됨`); }
+  }
+  $("delDlg").close();
+});
+
+// 그룹 추가 / 이름 바꾸기
+let renaming = null;
+function openGroupDlg(name) {
+  renaming = name || null;
+  $("groupTitle").textContent = name ? "그룹 이름 바꾸기" : "그룹 추가";
+  $("groupOk").textContent = name ? "변경" : "추가";
+  $("groupName").value = name || "";
+  $("groupMsg").textContent = "";
+  $("groupDlg").showModal(); $("groupName").focus(); $("groupName").select();
+}
+$("addGroup").onclick = () => openGroupDlg();
+$("groupForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const n = $("groupName").value.trim();
+  if (!n) { $("groupMsg").textContent = "그룹 이름을 입력하세요."; return; }
+  if (n !== renaming && state.groups.includes(n)) { $("groupMsg").textContent = "같은 이름의 그룹이 이미 있습니다."; return; }
+  if (renaming) {
+    state.groups = state.groups.map(g => g === renaming ? n : g);
+    state.players.forEach(p => { if (p.group === renaming) p.group = n; });
+    if (state.collapsed[renaming]) { state.collapsed[n] = true; delete state.collapsed[renaming]; }
+  } else state.groups.push(n);
+  save(); renderLists(); $("groupDlg").close();
+});
+document.addEventListener("dblclick", e => {
+  const nm = e.target.closest(".p .nm");
+  if (!nm) return;
+  openRename(+nm.closest(".p").dataset.id);
+});
+function openRename(id) {
+  renameId = id;
+  const p = byId(id);
+  $("newName").value = p.name;
+  $("newPos").innerHTML = `<option value="">직위 없음</option>` +
+    state.positions.map(x => `<option value="${esc(x.name)}" ${x.name === p.pos ? "selected" : ""}>${esc(x.icon)} ${esc(x.name)}</option>`).join("");
+  $("newAlias").value = (p.aliases || []).join(", ");
+  $("nameMsg").textContent = "";
+  $("nameDlg").showModal(); $("newName").focus(); $("newName").select();
+}
+let renameId = null;
+$("nameForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const p = byId(renameId), n = $("newName").value.trim();
+  if (!p) { $("nameDlg").close(); return; }
+  if (!n) { $("nameMsg").textContent = "이름을 입력하세요."; return; }
+  if (n !== p.name && state.players.some(x => x.name === n)) { $("nameMsg").textContent = `${n}은(는) 이미 명단에 있습니다.`; return; }
+  const old = p.name;
+  p.name = n; p.pos = $("newPos").value;
+  p.aliases = [...new Set($("newAlias").value.split(/[,，]/).map(s => s.trim()).filter(Boolean))];
+  save(); renderLists();
+  if (result) renderResult();
+  $("nameDlg").close();
+  flash(old !== n ? `${old} → ${n} 수정됨` : `${n} 수정됨`);
+});
+
+// 직위 관리
+const POS_ICONS = ["👑", "🎖️", "🦺", "⭐", "🏅", "🧤", "📋", "💰", "📸", "🎽", "🥅", "🧢", "🔑", "📣"];
+$("posIcon").innerHTML = POS_ICONS.map(i => `<option>${i}</option>`).join("");
+function renderPosChips() {
+  const byName = [...state.players].sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  $("posChips").innerHTML = state.positions.length
+    ? state.positions.map((x, i) => {
+        const holders = state.players.filter(p => p.pos === x.name);
+        const options = byName.filter(p => p.pos !== x.name)
+          .map(p => `<option value="${p.id}">${esc(p.name)}${p.pos ? ` (지금 ${esc(p.pos)})` : ""}</option>`).join("");
+        return `<div class="posrow">
+          <span class="posname">${esc(x.icon)} ${esc(x.name)}</span>
+          <span class="chips">${holders.map(p => `<span class="chip">${esc(p.name)}<button type="button" data-punset="${p.id}" aria-label="${esc(p.name)} 직위 해제" title="직위 해제">×</button></span>`).join("") || `<span class="lbl">아직 없음</span>`}</span>
+          <select data-passign="${i}" aria-label="${esc(x.name)}에 멤버 지정"><option value="">+ 멤버 지정</option>${options}</select>
+          <button type="button" class="icon" data-pdel="${i}" aria-label="${esc(x.name)} 직위 삭제" title="직위 삭제">🗑</button>
+        </div>`;
+      }).join("")
+    : `<span class="lbl">아직 만든 직위가 없습니다.</span>`;
+}
+$("posChips").addEventListener("change", e => {
+  const i = e.target.dataset.passign;
+  if (i == null || !e.target.value) return;
+  const p = byId(+e.target.value), x = state.positions[+i];
+  p.pos = x.name;
+  save(); renderPosChips(); renderLists();
+  flash(`${p.name}: ${x.icon} ${x.name}`);
+});
+$("openPos").onclick = () => { renderPosChips(); $("posName").value = ""; $("posDlg").showModal(); $("posName").focus(); };
+$("posForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const n = $("posName").value.trim();
+  $("posName").value = "";
+  if (!n || state.positions.some(x => x.name === n)) return;
+  state.positions.push({ name: n, icon: $("posIcon").value });
+  save(); renderPosChips(); renderLists();
+});
+$("posChips").addEventListener("click", e => {
+  const u = e.target.dataset.punset;
+  if (u != null) { byId(+u).pos = ""; save(); renderPosChips(); renderLists(); return; }
+  const d = e.target.dataset.pdel;
+  if (d == null) return;
+  const x = state.positions[+d];
+  state.positions.splice(+d, 1);
+  state.players.forEach(p => { if (p.pos === x.name) p.pos = ""; });
+  save(); renderPosChips(); renderLists();
+});
+
+// 참여 기록: [{ id, date: 모임 날짜, extra: 추가 모임 여부, ids: 참여자 }]
+// 팀을 나눈 뒤 결과 아래 "기록에 반영"(그 주 정기 모임, 주마다 1번) / "추가 모임으로 반영"을 눌러야 저장됨
+function weekStart(key) {
+  const d = new Date(key + "T00:00:00");
+  d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  return dateKey(d);
+}
+const mdLabel = key => `${+key.slice(5, 7)}/${+key.slice(8)}`;
+const weekLabel = key => {
+  const s = new Date(weekStart(key) + "T00:00:00"), e = new Date(s); e.setDate(e.getDate() + 6);
+  return `${s.getMonth() + 1}/${s.getDate()}~${e.getMonth() + 1}/${e.getDate()}`;
+};
+const todayIds = () => state.players.filter(p => p.today).map(p => p.id);
+const nextMeetingId = () => Math.max(0, ...state.meetings.map(m => m.id)) + 1;
+
+// 앞 버전(주간 출석부)에 남은 기록이 있으면 다시 날짜별 기록으로
+if (!Array.isArray(state.meetings)) {
+  state.meetings = [];
+  for (const w of Object.values(state.weeks || {})) {
+    if (w.base?.length) state.meetings.push({ id: nextMeetingId(), date: w.date, extra: false, ids: w.base });
+    if (w.extra?.length) state.meetings.push({ id: nextMeetingId(), date: w.date, extra: true, ids: w.extra });
+  }
+  for (const [date, ids] of Object.entries(state.attendance || {})) state.meetings.push({ id: nextMeetingId(), date, extra: false, ids });
+}
+delete state.weeks; delete state.attendance;
+
+// 결과 아래 반영 버튼
+function recordMeeting(extra) {
+  const date = dateKey(new Date()), ids = todayIds();
+  if (!ids.length) { $("recMsg").textContent = "오늘 참여에 사람이 없습니다."; return; }
+  const same = extra
+    ? state.meetings.find(m => m.extra && m.date === date)
+    : state.meetings.find(m => !m.extra && weekStart(m.date) === weekStart(date));
+  if (same) Object.assign(same, { date, ids });
+  else state.meetings.push({ id: nextMeetingId(), date, extra, ids });
+  save(); renderLists();
+  $("recMsg").textContent = extra
+    ? `${mdLabel(date)} 추가 모임으로 반영했습니다 (${ids.length}명)${same ? " · 오늘 추가 모임 기록을 새로 덮어씀" : ""}`
+    : `이번 주(${weekLabel(date)}) 기록에 반영했습니다 (${ids.length}명)${same ? " · 이번 주에 있던 기록을 새로 덮어씀" : ""}`;
+}
+$("recBase").onclick = () => recordMeeting(false);
+$("recExtra").onclick = () => recordMeeting(true);
+
+// 참여 기록 팝업: 그 달 모임 날짜 목록 + 멤버별 횟수 표
+let logMonth = new Date(); logMonth.setDate(1);
+function renderLog() {
+  const y = logMonth.getFullYear(), m = logMonth.getMonth() + 1;
+  const from = `${y}-${pad2(m)}-01`, to = `${y}-${pad2(m)}-31`;
+  $("logMonth").textContent = `${y}년 ${m}월`;
+  const days = state.meetings.filter(x => x.date >= from && x.date <= to).sort((a, b) => a.date.localeCompare(b.date) || a.extra - b.extra);
+  $("logDays").innerHTML = days.length
+    ? days.map(x => `<span class="daywrap"><button type="button" class="daychip ${x.extra ? "extra" : ""}" data-ledit="${x.id}" title="눌러서 참여자 고치기">${mdLabel(x.date)}${x.extra ? " 추가" : ""} <span>${x.ids.filter(byId).length}명</span></button><button type="button" class="daydel" data-ldel="${x.id}" title="이 기록 삭제" aria-label="${mdLabel(x.date)} 기록 삭제">×</button></span>`).join("")
+    : `<span class="lbl">이 달에는 기록이 없습니다.</span>`;
+  const rows = state.players.map(p => ({ p, month: countSince(p.id, from, to), r3: recent3m(p.id), all: countSince(p.id) }))
+    .sort((a, b) => b.month - a.month || b.all - a.all || a.p.name.localeCompare(b.p.name, "ko"));
+  $("logTable").innerHTML = `<table><thead><tr><th>이름</th><th class="n">${m}월</th><th class="n">최근 3개월</th><th class="n">전체</th></tr></thead><tbody>` +
+    rows.map(r => `<tr class="${r.month ? "" : "zero"}"><td>${badges(r.p)}${esc(r.p.name)}</td><td class="n">${r.month}회</td><td class="n">${r.r3}회</td><td class="n">${r.all}회</td></tr>`).join("") +
+    `</tbody></table>`;
+  $("logLegend").textContent = "이름 앞 참여도 아이콘 (최근 3개월 기준, 주 1회 모임이면 최대 약 13회): " + PART_LEVELS.map(l => `${l.icon} ${l.label}`).join("  ·  ");
+}
+$("openLog").onclick = () => { logMonth = new Date(); logMonth.setDate(1); renderLog(); $("logDlg").showModal(); };
+$("logPrev").onclick = () => { logMonth.setMonth(logMonth.getMonth() - 1); renderLog(); };
+$("logNext").onclick = () => { logMonth.setMonth(logMonth.getMonth() + 1); renderLog(); };
+$("logDays").addEventListener("click", e => {
+  const d = e.target.closest("[data-ldel]");
+  if (d) { askDeleteMeeting(+d.dataset.ldel); return; }
+  const b = e.target.closest("[data-ledit]");
+  if (b) openMeeting(+b.dataset.ledit);
+});
+// 기록 삭제는 확인 창을 거쳐서
+function askDeleteMeeting(id) {
+  const m = state.meetings.find(x => x.id === id);
+  if (!m) return;
+  delTarget = { meeting: id };
+  $("delTitle").textContent = "참여 기록 삭제";
+  $("delText").textContent = `${mdLabel(m.date)}${m.extra ? " 추가 모임" : ""} 기록(${m.ids.filter(byId).length}명)을 삭제할까요? 이 날 참여 횟수가 모두 빠집니다.`;
+  $("delDlg").showModal();
+}
+$("logAdd").onclick = () => openMeeting(null);
+
+// 기록 직접 추가·고치기
+let meetEditing = null;
+function openMeeting(id) {
+  const m = id ? state.meetings.find(x => x.id === id) : null;
+  meetEditing = m ? m.id : null;
+  $("meetTitle").textContent = m ? "모임 기록 고치기" : "모임 기록 직접 추가";
+  $("meetDate").value = m ? m.date : dateKey(new Date());
+  $("meetKind").value = m && m.extra ? "1" : "0";
+  const on = new Set(m ? m.ids : todayIds());
+  $("meetPeople").innerHTML = [...state.players].sort((a, b) => a.name.localeCompare(b.name, "ko"))
+    .map(p => `<label><input type="checkbox" data-mid="${p.id}" ${on.has(p.id) ? "checked" : ""}> ${esc(p.name)}</label>`).join("");
+  $("meetDel").hidden = !m;
+  $("meetMsg").textContent = "";
+  updateMeetCount();
+  $("meetDlg").showModal();
+}
+const meetChecked = () => [...document.querySelectorAll("#meetPeople [data-mid]:checked")].map(c => +c.dataset.mid);
+function updateMeetCount() { $("meetCount").textContent = `참여 ${meetChecked().length}명`; }
+$("meetPeople").addEventListener("change", updateMeetCount);
+$("meetAll").onclick = () => { document.querySelectorAll("#meetPeople [data-mid]").forEach(c => c.checked = true); updateMeetCount(); };
+$("meetNone").onclick = () => { document.querySelectorAll("#meetPeople [data-mid]").forEach(c => c.checked = false); updateMeetCount(); };
+$("meetForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const date = $("meetDate").value, extra = $("meetKind").value === "1", ids = meetChecked();
+  if (!date) { $("meetMsg").textContent = "날짜를 고르세요."; return; }
+  if (!ids.length) { $("meetMsg").textContent = "참여한 사람을 한 명 이상 체크하세요."; return; }
+  if (!extra) {
+    const clash = state.meetings.find(m => !m.extra && m.id !== meetEditing && weekStart(m.date) === weekStart(date));
+    if (clash) { $("meetMsg").textContent = `그 주(${weekLabel(date)})에는 이미 ${mdLabel(clash.date)} 정기 모임 기록이 있습니다. 종류를 추가 모임으로 바꾸거나 그 기록을 고치세요.`; return; }
+  }
+  const m = state.meetings.find(x => x.id === meetEditing);
+  if (m) Object.assign(m, { date, extra, ids });
+  else state.meetings.push({ id: nextMeetingId(), date, extra, ids });
+  save(); renderLists();
+  logMonth = new Date(date + "T00:00:00"); logMonth.setDate(1);
+  renderLog();
+  $("meetDlg").close();
+});
+$("meetDel").onclick = () => askDeleteMeeting(meetEditing);
+
+// 드래그 (체크된 사람이 있으면 같이 이동)
+let dragIds = null;
+document.addEventListener("dragstart", e => {
+  const row = e.target.closest && e.target.closest(".zone .p[data-id]");
+  if (!row) return;
+  const id = +row.dataset.id, side = byId(id).today;
+  dragIds = selected.has(id)
+    ? state.players.filter(p => p.today === side && selected.has(p.id)).map(p => p.id)
+    : [id];
+  e.dataTransfer.setData("text/plain", dragIds.join(","));
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setDragImage(row, 20, 16);
+  requestAnimationFrame(() => dragIds && dragIds.forEach(i => document.querySelector(`.p[data-id="${i}"]`)?.classList.add("dragging")));
+});
+document.addEventListener("dragend", () => {
+  dragIds = null;
+  document.querySelectorAll(".dragging").forEach(x => x.classList.remove("dragging"));
+  document.querySelectorAll(".zone.over, .grp.over").forEach(x => x.classList.remove("over"));
+});
+for (const zone of [$("pool"), $("today")]) {
+  zone.addEventListener("dragover", e => {
+    if (!dragIds) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = "move";
+    const grp = e.target.closest(".grp");
+    document.querySelectorAll(".grp.over").forEach(x => { if (x !== grp) x.classList.remove("over"); });
+    if (grp) { grp.classList.add("over"); zone.classList.remove("over"); } else zone.classList.add("over");
+  });
+  zone.addEventListener("dragleave", e => { if (!zone.contains(e.relatedTarget)) zone.classList.remove("over"); });
+  zone.addEventListener("drop", e => {
+    e.preventDefault(); zone.classList.remove("over");
+    const grp = e.target.closest(".grp");
+    document.querySelectorAll(".grp.over").forEach(x => x.classList.remove("over"));
+    if (!dragIds) return;
+    if (grp) {
+      const g = grp.dataset.grp;
+      dragIds.forEach(id => { const p = byId(id); p.group = g; p.today = false; selected.delete(id); });
+      if (state.collapsed[g]) delete state.collapsed[g];
+      save(); renderLists(); flash(`${dragIds.length}명을 '${g}' 그룹으로 옮김`);
+    } else move(dragIds, zone.dataset.zone === "today");
+  });
+}
+
+/* ---------- 팝업 ---------- */
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+
+$("openPerson").onclick = () => {
+  $("newTool").innerHTML = [NO_TOOL, ...state.tools].map(t => `<option>${esc(t)}</option>`).join("");
+  $("newGroup").innerHTML = state.groups.map(g => `<option>${esc(g)}</option>`).join("");
+  $("newNames").value = ""; $("personMsg").textContent = "";
+  $("personDlg").showModal(); $("newNames").focus();
+};
+$("newHp").addEventListener("change", e => e.target.className = `hpsel ${HP_CLASS[e.target.value]}`);
+$("newHp").className = "hpsel hp-mid";
+$("newTier").addEventListener("change", e => e.target.className = `tiersel t-${e.target.value}`);
+$("personForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const names = splitWords($("newNames").value);
+  if (!names.length) { $("personMsg").textContent = "이름을 입력하세요."; return; }
+  const have = new Set(state.players.map(p => p.name));
+  const dup = names.filter(n => have.has(n));
+  const fresh = [...new Set(names.filter(n => !have.has(n)))];
+  if (!fresh.length) { $("personMsg").textContent = `${dup.join(", ")}은(는) 이미 명단에 있습니다.`; return; }
+  for (const n of fresh) state.players.push({
+    id: state.nextId++, name: n, tier: $("newTier").value, group: $("newGroup").value,
+    tool: $("newTool").value, hp: $("newHp").value, today: $("newToday").checked,
+  });
+  save(); renderLists();
+  $("personDlg").close();
+  flash(`${fresh.join(", ")} 추가됨${dup.length ? ` · ${dup.join(", ")}은(는) 이미 있어서 건너뜀` : ""}`);
+  const z = $("newToday").checked ? $("today") : $("pool");
+  z.scrollTop = z.scrollHeight;
+});
+
+function renderToolChips() {
+  $("toolChips").innerHTML = state.tools.length
+    ? state.tools.map((t, i) => `<span class="chip">${esc(t)}<button type="button" data-tdel="${i}" aria-label="${esc(t)} 삭제">×</button></span>`).join("")
+    : `<span class="lbl">아직 만든 툴이 없습니다.</span>`;
+}
+$("openTool").onclick = () => { renderToolChips(); $("toolName").value = ""; $("toolDlg").showModal(); $("toolName").focus(); };
+$("toolForm").addEventListener("submit", e => {
+  e.preventDefault();
+  for (const t of splitWords($("toolName").value)) if (t !== NO_TOOL && !state.tools.includes(t)) state.tools.push(t);
+  $("toolName").value = "";
+  save(); renderToolChips(); renderLists();
+});
+$("toolChips").addEventListener("click", e => {
+  const d = e.target.dataset.tdel;
+  if (d == null) return;
+  const t = state.tools[+d];
+  state.tools.splice(+d, 1);
+  state.players.forEach(p => { if (p.tool === t) p.tool = NO_TOOL; });
+  save(); renderToolChips(); renderLists();
+});
+
+for (const [id, key] of [["teamCount", "teamCount"], ["teamSize", "teamSize"]]) {
+  $(id).addEventListener("input", e => {
+    const v = parseInt(e.target.value, 10);
+    if (v >= 1) { state[key] = v; save(); updateCap(); }
+  });
+}
+// 정원 안내: 팀 수 × 팀당 인원과 오늘 참여 인원 비교
+function updateCap() {
+  const n = state.players.filter(p => p.today).length;
+  const cap = state.teamCount * state.teamSize;
+  const el = $("cap");
+  el.classList.toggle("bad", n > cap);
+  el.innerHTML = n > cap
+    ? `정원 <b>${cap}</b>명 (${state.teamCount}팀 × ${state.teamSize}명)보다 <b>${n - cap}</b>명 많습니다. 팀 수나 팀당 인원을 늘려주세요.`
+    : `정원 <b>${cap}</b>명 (${state.teamCount}팀 × ${state.teamSize}명) · 오늘 참여 <b>${n}</b>명 · 1팀부터 ${state.teamSize}명씩 채웁니다.`;
+}
+
+/* ---------- 팀 나누기 ---------- */
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+function toolDups(team) {
+  const c = {};
+  for (const p of team) if (p.tool !== NO_TOOL) c[p.tool] = (c[p.tool] || 0) + 1;
+  return c;
+}
+
+// 티어 배분은 스네이크 드래프트로 정해지므로, 여기서는 ② 툴 중복 + 체력 분포만 따짐
+function cost(teams) {
+  let c = 0;
+  for (const t of teams) for (const n of Object.values(toolDups(t))) if (n > 1) c += (n - 1) ** 2;
+  for (const h of HP) {
+    const cnt = teams.map(t => t.filter(p => p.hp === h).length);
+    c += Math.max(...cnt) - Math.min(...cnt);
+  }
+  return c;
+}
+
+function split() {
+  const players = state.players.filter(p => p.today);
+  if (players.length < 2) return null;
+  // 1팀부터 팀당 인원만큼 채우고, 남은 인원이 마지막 팀으로
+  const sizes = [];
+  for (let left = players.length; left > 0 && sizes.length < state.teamCount; left -= state.teamSize) sizes.push(Math.min(state.teamSize, left));
+  if (sizes.length < 2 || sizes.reduce((a, b) => a + b, 0) < players.length) return null;
+  const k = sizes.length;
+  let best = null, bestCost = Infinity;
+  for (let r = 0; r < 40; r++) {
+    // ① 티어 높은 순으로 지그재그 배정 (1→2→…→k→k→…→1, 같은 티어 안에서는 랜덤)
+    //    예: S가 1팀에 가면 다음 A 두 명은 2팀으로
+    const order = shuffle([...players]).sort((a, b) => TIER_W[b.tier] - TIER_W[a.tier]);
+    const teams = Array.from({ length: k }, () => []);
+    let idx = 0, dir = 1;
+    const step = () => { idx += dir; if (idx >= k) { idx = k - 1; dir = -1; } else if (idx < 0) { idx = 0; dir = 1; } };
+    for (const p of order) {
+      while (teams[idx].length >= sizes[idx]) step(); // 정원이 찬 팀은 건너뜀
+      teams[idx].push(p);
+      step();
+    }
+    // ② 같은 티어끼리만 맞바꿔서 툴 겹침·체력 분포 개선 (티어 배분은 그대로 유지)
+    let c = cost(teams);
+    for (let it = 0; it < 3000 && c > 0; it++) {
+      const a = Math.floor(Math.random() * k), b = Math.floor(Math.random() * k);
+      if (a === b) continue;
+      const i = Math.floor(Math.random() * teams[a].length), j = Math.floor(Math.random() * teams[b].length);
+      if (teams[a][i].tier !== teams[b][j].tier) continue;
+      [teams[a][i], teams[b][j]] = [teams[b][j], teams[a][i]];
+      const nc = cost(teams);
+      if (nc <= c) c = nc; else [teams[a][i], teams[b][j]] = [teams[b][j], teams[a][i]];
+    }
+    if (c < bestCost || (c === bestCost && Math.random() < 0.5)) { best = teams.map(t => [...t]); bestCost = c; }
+  }
+  // 팀 순서는 섞되, 인원이 많은 팀이 1팀부터 오게 (나머지 인원은 앞 팀부터 채움)
+  // 각 팀 안에서는 티어순 (같은 티어는 이름순)
+  return shuffle(best)
+    .sort((a, b) => b.length - a.length)
+    .map(t => t.sort((a, b) => TIERS.indexOf(a.tier) - TIERS.indexOf(b.tier) || a.name.localeCompare(b.name, "ko")));
+}
+
+const resultText = () => result.map((t, i) => `${i + 1}팀: ${t.map(p => p.name).join(", ")}`).join("\n");
+
+function renderResult() {
+  $("teams").innerHTML = result
+    ? result.map((t, i) => `<div><b>${i + 1}팀:</b> ${t.map(p => esc(p.name)).join(", ")}</div>`).join("")
+    : `<div class="empty">아직 나눈 팀이 없습니다.</div>`;
+  $("teams").classList.toggle("ready", !!result);
+  $("teams").title = result ? "클릭하면 결과 전체가 복사됩니다" : "";
+  $("copyHint").textContent = result ? "결과를 클릭하면 복사됩니다" : "";
+  $("recRow").hidden = !result;
+}
+
+$("go").onclick = () => {
+  const n = state.players.filter(p => p.today).length;
+  if (n > state.teamCount * state.teamSize) { $("msg").textContent = "오늘 참여 인원이 정원보다 많습니다. 팀 수나 팀당 인원을 늘려주세요."; return; }
+  result = split();
+  $("msg").textContent = result ? "" : "팀이 2개 이상 나오도록 오늘 참여 인원이나 팀당 인원을 조정해주세요.";
+  $("recMsg").textContent = "";
+  renderResult();
+};
+/* ---------- 사진으로 오늘 참여 추가 ---------- */
+// 사진 → 프로그램(Windows 글자 인식)에 보내서 글자 줄을 받아옴
+const ocrWait = {};
+window.chrome?.webview?.addEventListener("message", e => {
+  const m = e.data;
+  if (m?.type === "ocr" && ocrWait[m.id]) { ocrWait[m.id](m); delete ocrWait[m.id]; }
+});
+function readImageText(file) {
+  return new Promise((resolve, reject) => {
+    if (!window.chrome?.webview) { reject(new Error("사진 인식은 팀관리 프로그램 안에서만 됩니다.")); return; }
+    const fr = new FileReader();
+    fr.onerror = () => reject(new Error("사진을 읽지 못했습니다."));
+    fr.onload = () => {
+      const id = String(Date.now() + Math.random());
+      ocrWait[id] = m => m.error ? reject(new Error(m.error)) : resolve(m.lines || []);
+      window.chrome.webview.postMessage({ type: "ocr", id, data: fr.result.split(",")[1] });
+    };
+    fr.readAsDataURL(file);
+  });
+}
+
+// 읽은 글자 줄에서 명단의 이름·별칭을 찾음
+const compact = s => s.replace(/[\s.…·]/g, "");
+function matchNames(lines) {
+  const found = new Map(), unknown = [];
+  const keysOf = p => [p.name, ...(p.aliases || [])].map(compact).filter(k => k.length >= 2).sort((a, b) => b.length - a.length);
+  for (const raw of lines) {
+    let rest = compact(raw);
+    if (!/[가-힣]{2,}/.test(rest)) continue;
+    // 1) 이름 전체나 별칭이 들어 있으면 그 사람
+    for (const p of state.players) {
+      for (const k of keysOf(p)) {
+        if (rest.includes(k)) { if (!found.has(p.id)) found.set(p.id, raw.trim()); rest = rest.split(k).join(" "); break; }
+      }
+    }
+    // 2) 남은 글자에 성을 뺀 이름(예: 길동이형 → 길동)이 있고, 그런 사람이 한 명뿐이면 그 사람
+    for (const piece of rest.split(" ").filter(s => /[가-힣]{2,}/.test(s))) {
+      const cands = state.players.filter(p => p.name.length >= 3 && piece.includes(p.name.slice(1)));
+      if (cands.length === 1) { if (!found.has(cands[0].id)) found.set(cands[0].id, raw.trim()); }
+      else unknown.push(piece.replace(/[()（）]/g, ""));
+    }
+  }
+  return { found: [...found].map(([id, from]) => ({ p: byId(id), from })), unknown: [...new Set(unknown)].filter(u => u.length >= 2) };
+}
+
+// 클립보드의 캡처는 프로그램 쪽에서 직접 꺼내서 읽음 (붙여넣기 권한 문제 없이)
+function readClipboardText() {
+  return new Promise((resolve, reject) => {
+    if (!window.chrome?.webview) { reject(new Error("캡처 붙여넣기는 팀관리 프로그램 안에서만 됩니다.")); return; }
+    const id = String(Date.now() + Math.random());
+    ocrWait[id] = m => m.error ? reject(new Error(m.error)) : resolve(m.lines || []);
+    window.chrome.webview.postMessage({ type: "ocr-clipboard", id });
+  });
+}
+async function addFromPhoto(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  await addFromSource(() => readImageText(file));
+}
+const addFromClipboard = () => addFromSource(readClipboardText);
+async function addFromSource(read) {
+  flash("사진에서 이름을 읽는 중…");
+  let lines;
+  try { lines = await read(); }
+  catch (err) { flash(err.message); return; }
+  const { found, unknown } = matchNames(lines);
+  const opts = `<option value="">모르는 사람 (넣지 않음)</option>` +
+    [...state.players].sort((a, b) => a.name.localeCompare(b.name, "ko")).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join("");
+  $("photoInfo").textContent = `읽은 글자 ${lines.length}줄 · 명단에서 ${found.length}명을 찾았습니다. 체크된 사람이 오늘 참여에 들어갑니다.`;
+  $("photoFound").innerHTML = found.length
+    ? found.map(({ p, from }) => `<label class="photorow"><input type="checkbox" data-pid="${p.id}" checked>
+        <b>${badges(p)}${esc(p.name)}</b><span class="lbl">${p.today ? "이미 오늘 참여" : compact(from) !== compact(p.name) ? `사진: ${esc(from)}` : ""}</span></label>`).join("")
+    : `<span class="lbl">찾은 사람이 없습니다.</span>`;
+  $("photoUnknownBox").hidden = !unknown.length;
+  $("photoUnknown").innerHTML = unknown.map((u, i) => `<div class="photorow"><b>${esc(u)}</b>
+      <select data-unk="${i}" data-text="${esc(u)}" aria-label="${esc(u)}은 누구인가요">${opts}</select></div>`).join("");
+  $("photoDlg").showModal();
+}
+$("photoForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const ids = [...document.querySelectorAll("#photoFound [data-pid]:checked")].map(c => +c.dataset.pid);
+  const learned = [];
+  document.querySelectorAll("#photoUnknown [data-unk]").forEach(s => {
+    if (!s.value) return;
+    const p = byId(+s.value), text = s.dataset.text;
+    p.aliases = [...new Set([...(p.aliases || []), text])];
+    ids.push(p.id); learned.push(`${text} → ${p.name}`);
+  });
+  const before = state.players.filter(p => p.today).length;
+  ids.forEach(id => { const p = byId(id); if (p) p.today = true; });
+  save(); renderLists();
+  $("photoDlg").close();
+  const added = state.players.filter(p => p.today).length - before;
+  flash(`사진으로 ${added}명 추가${learned.length ? ` · 별칭 기억: ${learned.join(", ")}` : ""}`);
+});
+$("photoBtn").onclick = () => { $("photoFile").value = ""; $("photoFile").click(); };
+$("photoFile").addEventListener("change", e => addFromPhoto(e.target.files[0]));
+// 📋 버튼이나 Ctrl+V 로 캡처 붙여넣기 (글자 입력칸에서 누른 Ctrl+V 는 그대로 글자 붙여넣기)
+$("clipBtn").onclick = () => addFromClipboard();
+document.addEventListener("paste", e => {
+  if (document.querySelector("dialog[open]") || e.target.closest("input, textarea, select")) return;
+  e.preventDefault();
+  addFromClipboard();
+});
+// 사진 파일을 오늘 참여 칸에 끌어다 놓기
+$("today").addEventListener("dragover", e => { if (!dragIds && [...e.dataTransfer.types].includes("Files")) { e.preventDefault(); $("today").classList.add("over"); } });
+$("today").addEventListener("drop", e => {
+  if (dragIds || !e.dataTransfer.files.length) return;
+  e.preventDefault(); $("today").classList.remove("over");
+  addFromPhoto(e.dataTransfer.files[0]);
+});
+
+$("teams").onclick = async () => {
+  if (!result) return;
+  try {
+    await navigator.clipboard.writeText(resultText());
+    $("copyHint").textContent = "복사했습니다. 카톡 등에 붙여넣으세요.";
+    $("teams").classList.add("copied");
+    setTimeout(() => $("teams").classList.remove("copied"), 600);
+  } catch (e) { $("copyHint").textContent = "복사하지 못했습니다. 다시 눌러주세요."; }
+};
+
+/* ---------- 명단 파일 (CSV) ---------- */
+$("openFile").onclick = () => { $("fileMsg").textContent = ""; $("fileDlg").showModal(); };
+$("importBtn").onclick = () => { $("importFile").value = ""; $("importFile").click(); };
+
+function toCsv() {
+  const cell = v => /[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  const lines = [["이름", "티어", "툴", "체력", "그룹", "직위"], ...state.players.map(p => [p.name, p.tier, p.tool === NO_TOOL ? "" : p.tool, p.hp, p.group, p.pos || ""])];
+  return "\uFEFF" + lines.map(l => l.map(cell).join(",")).join("\r\n") + "\r\n";
+}
+
+$("exportBtn").onclick = async () => {
+  const blob = new Blob([toCsv()], { type: "text/csv" });
+  try {
+    if (window.showSaveFilePicker) {
+      const fh = await showSaveFilePicker({ suggestedName: "명단.csv", types: [{ description: "CSV 파일", accept: { "text/csv": [".csv"] } }] });
+      const w = await fh.createWritable(); await w.write(blob); await w.close();
+      $("fileMsg").textContent = `${fh.name}으로 저장했습니다. 엑셀에서 열어 고친 뒤 불러오세요.`;
+      return;
+    }
+  } catch (e) { if (e.name === "AbortError") return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "명단.csv"; a.click();
+  $("fileMsg").textContent = "다운로드 폴더에 명단.csv로 저장했습니다.";
+};
+
+function parseCsv(text) {
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"' && text[i + 1] === '"') { cur += '"'; i++; }
+      else if (c === '"') q = false;
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === "," || c === "\t") { row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cur); rows.push(row); row = []; cur = "";
+    } else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.map(r => r.map(x => x.trim())).filter(r => r.some(Boolean));
+}
+
+function decode(buf) {
+  // 엑셀에서 그냥 저장하면 한글이 EUC-KR로 저장되는 경우가 있어서 둘 다 처리
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(buf); }
+  catch (e) { return new TextDecoder("euc-kr").decode(buf); }
+}
+
+$("importFile").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  $("fileMsg").textContent = applyCsv(decode(await file.arrayBuffer()), $("importReplace").checked);
+});
+
+// CSV 내용을 명단에 적용하고 결과 문구를 돌려줌
+function applyCsv(text, replace) {
+  const rows = parseCsv(text.replace(/^\uFEFF/, ""));
+  // 다섯째 칸: 그룹 이름 (예전 파일의 "자주" 칸은 O면 첫 그룹, 아니면 마지막 그룹)
+  let fifth = rows.some(r => r.length >= 5) ? "그룹" : "";
+  let sixth = rows.some(r => r.length >= 6) ? "직위" : "";
+  if (rows.length && rows[0][0] === "이름") { const head = rows.shift(); fifth = head[4] || ""; sixth = head[5] || ""; }
+  // 여섯째 칸: 직위 이름 (없는 직위면 ⭐ 아이콘으로 새로 만듦, 비우면 직위 없음)
+  const posFrom = s => {
+    s = s.trim();
+    if (s && !state.positions.some(x => x.name === s)) state.positions.push({ name: s, icon: "⭐" });
+    return s;
+  };
+  const groupOf = s => {
+    s = s.trim();
+    if (fifth === "자주") return /^(o|ㅇ|y|yes|1|v|자주|★|●)$/i.test(s) ? state.groups[0] : state.groups[state.groups.length - 1];
+    if (fifth !== "그룹" || !s) return null;
+    if (!state.groups.includes(s)) state.groups.push(s);
+    return s;
+  };
+  if (!rows.length) return "파일에 사람이 없습니다.";
+
+  const hpOf = s => s.includes("상") ? "상" : s.includes("하") ? "하" : "중";
+  let added = 0, updated = 0;
+  const names = new Set(), warn = [];
+  for (const [name, tierRaw = "", toolRaw = "", hpRaw = "", groupRaw = "", posRaw = ""] of rows) {
+    if (!name || names.has(name)) continue;
+    names.add(name);
+    let tier = tierRaw.toUpperCase().replace("티어", "").trim();
+    if (!TIERS.includes(tier)) { if (tierRaw) warn.push(`${name}(티어 '${tierRaw}')`); tier = "C"; }
+    const tool = toolRaw && toolRaw !== NO_TOOL ? toolRaw : NO_TOOL;
+    if (tool !== NO_TOOL && !state.tools.includes(tool)) state.tools.push(tool);
+    const hp = hpOf(hpRaw);
+    const p = state.players.find(x => x.name === name);
+    const g = groupOf(groupRaw);
+    const extra = g ? { group: g } : {};
+    if (sixth === "직위") extra.pos = posFrom(posRaw);
+    if (p) { Object.assign(p, { tier, tool, hp }, extra); updated++; }
+    else { state.players.push({ id: state.nextId++, name, tier, tool, hp, today: false, group: state.groups[state.groups.length - 1], ...extra }); added++; }
+  }
+  let removed = 0;
+  if (replace) {
+    const before = state.players.length;
+    state.players = state.players.filter(p => names.has(p.name));
+    removed = before - state.players.length;
+  }
+  save(); renderLists();
+  return `적용했습니다: 새로 추가 ${added}명, 정보 변경 ${updated}명${removed ? `, 삭제 ${removed}명` : ""}.` +
+    (warn.length ? ` 티어를 알아볼 수 없어 C로 넣은 사람: ${warn.join(", ")}` : "");
+}
+
+if (!state.teamSize) state.teamSize = 6;
+$("teamCount").value = state.teamCount;
+$("teamSize").value = state.teamSize;
+renderLists();
+renderResult();
+</script>
+</body>
+</html>

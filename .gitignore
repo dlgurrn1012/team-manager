@@ -1,0 +1,9 @@
+# 빌드 결과물
+TeamMaker/bin/
+TeamMaker/obj/
+TeamMaker/publish/
+
+# 실행 파일·배포용 압축 (크기가 커서 저장소에 넣지 않음)
+*.exe
+*.zip
+
